@@ -202,6 +202,29 @@ jobs:
       - name: subject
         run: bash ${SUITE_PATH} | tee log"
 
+# 位置・終了値・pipefail の違いを同じ後続スイートで検査する (#241)。
+for pipeline in 'true | false' 'false | cat' '{ exit 1; } | cat' '{ exit 0; } | cat'; do
+    for shell_mode in default bash; do
+        shell_line=""
+        if [[ "$shell_mode" == bash ]]; then shell_line='shell: bash'; fi
+        workflow="name: ci
+jobs:
+  type-check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: subject
+        ${shell_line}
+        run: |
+          ${pipeline}
+          bash ${SUITE_PATH}"
+        if [[ "$pipeline" == 'true | false' || ( "$shell_mode" == bash && "$pipeline" != '{ exit 0; } | cat' ) ]]; then
+            assert_not_wired "${shell_mode}: ${pipeline} が後続を停止" "$workflow"
+        else
+            assert_wired "${shell_mode}: ${pipeline} の後続は実行" "$workflow"
+        fi
+    done
+done
+
 assert_wired "shell: sh は -e を含む" "name: ci
 jobs:
   type-check:
