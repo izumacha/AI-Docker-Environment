@@ -84,7 +84,7 @@ jobs:
         # against `v1`, which moves with every release and so resolves to a
         # different commit than the pin. Procedure: FR-9.6(b) of
         # docs/requirements.md.
-        uses: anthropics/claude-code-action@79726e053e92242dd7646f03bbe761ca2a2a6aa6 # v1.0.293
+        uses: anthropics/claude-code-action@d305b0f28abc435c6c13fb5a49abec683fbfc74f # v1.0.296
         env:
           GH_TOKEN: ${{ github.token }}
         with:
