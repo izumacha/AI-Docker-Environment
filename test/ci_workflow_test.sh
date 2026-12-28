@@ -854,6 +854,22 @@ jobs:
         continue-on-error: &a true
         run: bash ${SUITE_PATH}"
 
+assert_not_wired "引用符内のアンカー風の文字列は false として扱わない" "name: ci
+jobs:
+  type-check:
+    runs-on: ubuntu-latest
+    steps:
+      - continue-on-error: '&x false'
+        run: bash ${SUITE_PATH}"
+
+assert_wired "引用符の外にアンカーが付いた false は失敗を伝える" "name: ci
+jobs:
+  type-check:
+    runs-on: ubuntu-latest
+    steps:
+      - continue-on-error: &x 'false'
+        run: bash ${SUITE_PATH}"
+
 # **アンカーの名前は PyYAML / libyaml の実装に合わせて狭く読む**（issue #126 のレビューで実測）。
 # 英数字・`-`・`_` は読み、それ以外を含む綴りは**読まない側＝fail-closed**へ落とす——
 # `&a:b` は PyYAML が名前を `a` で切って値を `:b bash …` と読むので、広い集合で読むと
