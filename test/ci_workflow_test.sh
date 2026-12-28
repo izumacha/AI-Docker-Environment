@@ -500,6 +500,20 @@ jobs:
       - name: subject
         run: bash ${SUITE_PATH} > log 2>&1"
 
+assert_wired "上書きリダイレクトは失敗を伝える" "name: ci
+jobs:
+  type-check:
+    runs-on: ubuntu-latest
+    steps:
+      - run: bash ${SUITE_PATH} >| log"
+
+assert_not_wired "上書きリダイレクトの後のパイプは失敗を握り潰す" "name: ci
+jobs:
+  type-check:
+    runs-on: ubuntu-latest
+    steps:
+      - run: bash ${SUITE_PATH} >| log | cat"
+
 assert_swallowed "set +ex で errexit が落ちている" "name: ci
 jobs:
   type-check:
@@ -6250,7 +6264,7 @@ done
 # set -e なら…」のピンを参照）——いまは `record_gates()` が階層を
 # 1 段ずつ出ながら測って同じ答えを出す。**ピンはそのまま残す**: どれも「内側が最後なら
 # 失敗は外へ出る」という挙動そのものを固定しており、6 形は本文が互いに違う
-# （複数行 1 形＋閉じる断片のリダイレクト 5 綴り）。**このループにブレースの綴りは無い**——
+# （複数行の入れ子と、閉じる断片に付けるリダイレクト）。**このループにブレースの綴りは無い**——
 # グループは下の `assert_wired "グループの && の連鎖がパイプで終わっても合否に効く"` が
 # 独立に押さえている（フォークせず閉じても errexit を戻さないので理由が別。**こちらを
 # 「このループが覆っている」と読んで消さないこと**——`record_gates()` のパイプの落としから
@@ -6274,6 +6288,10 @@ for sub_last_cmd_case in \
           set +e
           bash ${SUITE_PATH}
           ) >/dev/null" \
+    "閉じる断片の上書きリダイレクト:(
+          set +e
+          bash ${SUITE_PATH}
+          ) >| /dev/null" \
     "閉じる断片の追記リダイレクト:(
           set +e
           bash ${SUITE_PATH}

@@ -1739,6 +1739,8 @@ ci_workflow_extract() {
                 }
                 # `||`（前が失敗したときだけ走る）と `|`（パイプ）を見分ける
                 if (c == "|") {
+                    # `>|` の縦棒は上書きリダイレクトの一部。
+                    if (prv == ">") { continue }
                     n++; seg[n] = substr(line, start, i - start)
                     if (nxt == "|") { ops[n] = "||"; i++ } else { ops[n] = "|" }
                     start = i + 1
