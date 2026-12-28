@@ -6672,16 +6672,8 @@ ci_workflow_extract() {
         }
 
         # 無効化を表すキーかどうかを返す（コメント除去済みの行を渡すこと）。
-        # **引用符と大文字小文字を先に正規化する**のが要点。YAML は引用符付きの偽を
-        # 素の `if: false` と同じスカラーとして読み、GitHub Actions は `FALSE` / `False` も
-        # 偽として評価する。素の綴りだけを見ると、**止めたステップが「実行されている」と読まれる**
-        # ——本ライブラリが塞ぐと宣言している当の穴が、引用符 2 つで開く（レビューで実測）
         function is_disabling(t,   probe, value) {
-            # 引用符を落とし、小文字に揃えた写しで判定する。YAML は引用符付きの偽を素の
-            # `if: false` と同じスカラーとして読み、Actions は `FALSE` / `False` も偽として評価する
-            probe = t
-            gsub(/["\047]/, "", probe)
-            probe = tolower(probe)
+            probe = tolower(t)
             # `if:` / `continue-on-error:` の行でなければ、そもそも無効化の話ではない
             if (probe !~ /^[[:space:]]*-?[[:space:]]*(if|continue-on-error):/) { return 0 }
             # 鍵を取り除いて値だけにする
@@ -6693,6 +6685,10 @@ ci_workflow_extract() {
             # ここで正規化しているのと同じ理由。落とすのは名前のある形だけ）
             sub("^" prop_plain_re, "", value)
             value = trim(value)
+            # プロパティを除いた後、値全体を囲う引用符だけを外す。
+            if (value ~ /^".*"$/ || value ~ /^\047.*\047$/) {
+                value = substr(value, 2, length(value) - 2)
+            }
             # **「止めていない」と確かめられる形だけを通し、残りはすべて無効化として扱う（fail-closed）。**
             # 値が式（`${{ … }}`）やブロックスカラー（`>-`）だと、その場では真偽を評価できない。
             # 評価できないものを「実行され、しかも合否に効く」と主張する資格はこのライブラリに無い
