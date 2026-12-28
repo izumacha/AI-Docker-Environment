@@ -202,6 +202,30 @@ jobs:
       - name: subject
         run: bash ${SUITE_PATH} | tee log"
 
+# #170: pipefail が伝えるのはパイプラインの終了状態まで。
+# ステップの合否は、その後の並びが失敗を引き継ぐかで決まる。
+assert_pipeline_verdict() {
+    local expected="$1" label="$2" suffix="$3"
+    assert_verdict "$expected" "#170: ${label}" "name: ci
+jobs:
+  type-check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: subject
+        shell: bash
+        run: |
+          bash ${SUITE_PATH} | cat${suffix}"
+}
+
+assert_pipeline_verdict not-wired '&& の後続行が失敗を上書きする' ' && echo ok
+          echo after'
+assert_pipeline_verdict not-wired '|| true が失敗を拾う' ' && echo ok || true'
+assert_pipeline_verdict not-wired 'バックグラウンド実行' ' &'
+assert_pipeline_verdict wired 'ステップ末尾の &&' ' && echo ok'
+assert_pipeline_verdict wired 'ステップ末尾のパイプライン' ''
+assert_pipeline_verdict wired '単独のパイプラインは後続行の前に停止する' '
+          echo after'
+
 # 位置・終了値・pipefail の違いを同じ後続スイートで検査する (#241)。
 for pipeline in 'true | false' 'false | cat' '{ exit 1; } | cat' '{ exit 0; } | cat'; do
     for shell_mode in default bash; do
