@@ -595,6 +595,36 @@ jobs:
           f() { false; }
           bash ${SUITE_PATH}"
 
+assert_not_wired "グループの閉じ括弧は連鎖の右辺にならない" "name: ci
+jobs:
+  type-check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: subject
+        run: |
+          bash ${SUITE_PATH} && { echo a &&
+          }"
+
+assert_not_wired "部分シェルの閉じ括弧は連鎖の右辺にならない" "name: ci
+jobs:
+  type-check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: subject
+        run: |
+          bash ${SUITE_PATH} && ( echo a ||
+          )"
+
+assert_wired "閉じ括弧と同じ行のコマンドは連鎖の右辺になる" "name: ci
+jobs:
+  type-check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: subject
+        run: |
+          bash ${SUITE_PATH} && ( echo a &&
+          true )"
+
 assert_swallowed "set +ex で errexit が落ちている" "name: ci
 jobs:
   type-check:

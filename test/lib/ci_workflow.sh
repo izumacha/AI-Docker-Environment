@@ -3333,20 +3333,16 @@ ci_workflow_extract() {
                         # `&&` / `||` なのに、その次が閉じ語か継続語（`else` / `elif`）」という、
                         # **右辺が無いことがその場で分かる形だけ**——`bash` の構文は再実装しない
                         # （綴りを 1 つずつ足す道は取らない。残る境界は `docs/requirements.md` に記録）。
-                        # **包みの形（`( … )` / `{ … ; }`）はこの枝を通らない**（開き記号が
-                        # コマンドの手前に来るので記録が内側に落ち、`rec_opened` が立たない）——
-                        # `bash <スイート> && { echo a &&` 改行 `}` も `( … )` 版と同じく配線済みと
-                        # 答える（真値 NOGATE＝fail-open。**`main` も同じ答え**で、ピンではなく
-                        # 境界として記録している。issue #211）
-                        if (via_opened) {
-                            for (dg = nx + 1; dg < ce; dg++) {
-                                if (!(dg in buf)) { continue }
-                                split(buf[dg], dgp, "\t")
-                                if (dgp[2] != "&&" && dgp[2] != "||") { continue }
-                                if (!((dg + 1) in buf)) { return 0 }
-                                split(buf[dg + 1], dgq, "\t")
-                                if (dg + 1 == ce || dgq[6] ~ /^(else|elif)([[:space:]]|;|$)/) { return 0 }
-                            }
+                        # グループでは開きと同じ記録に最初のコマンドが載る。
+                        # 閉じと同じ記録に右辺のコマンドが載る場合（true )）は有効。
+                        for (dg = nx + via_opened; dg < ce; dg++) {
+                            if (!(dg in buf)) { continue }
+                            split(buf[dg], dgp, "\t")
+                            if (dgp[2] != "&&" && dgp[2] != "||") { continue }
+                            if (!((dg + 1) in buf)) { return 0 }
+                            split(buf[dg + 1], dgq, "\t")
+                            if (dg + 1 == ce && (via_opened || dgq[6] ~ /^[)}]/)) { return 0 }
+                            if (dgq[6] ~ /^(else|elif)([[:space:]]|;|$)/) { return 0 }
                         }
                         if (op == "||") {
                             # 複合の状態は「その中で最後に走ったコマンド」の状態。
