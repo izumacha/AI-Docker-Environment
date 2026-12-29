@@ -1895,7 +1895,7 @@ ci_workflow_extract() {
             # `if` / `elif` の本体は `then` が開く
             if (probe ~ /^(if|elif)([[:space:]]|$)/) { return "then" }
             # ループ（`while` / `until` / `for` / `select`）の本体は `do` が開く
-            if (probe ~ /^(while|until|for|select)([[:space:]]|$)/) { return "do" }
+            if (probe ~ loop_word_re()) { return "do" }
             # それ以外は見出しではない
             return ""
         }
@@ -1956,7 +1956,7 @@ ci_workflow_extract() {
             # 呼び出しが実行の証拠から外れる
             if (probe ~ /^(if|while)[[:space:]]+(true|:)([[:space:]]|;|$)/) { return 1 }
             # 条件・ループ・`case` は、条件や対象を読まないと本体が走るか決まらない
-            if (probe ~ /^(if|while|until|for|case|select)([[:space:]]|$)/) { return 2 }
+            if (probe ~ loop_word_re() || probe ~ /^(if|case)([[:space:]]|$)/) { return 2 }
             # 関数定義の綴りは `function_form()` が唯一の判定（3 綴りの一覧を写さない）
             ff = use_cached ? cached_fn_form : function_form(t)
             # 本体を同じ断片で開く綴り（`f() { …`）
@@ -2432,7 +2432,7 @@ ci_workflow_extract() {
         # **`open_form()` の語の一覧（階層を開く語の上位集合）とは役目が違う**ので別に持つ
         # ——あちらは「階層を開くか」、こちらは「その階層がループか」を答える
         function loop_word_re() {
-            return "^(while|until|for|select)([[:space:]]|$)"
+            return "^(while|until|for|select)([[:space:]]|[(][(]|$)"
         }
 
         # その断片がループを開く語で始まるか（飾りを剥がしてから見るのは `opens_case_word()` と同じ）
