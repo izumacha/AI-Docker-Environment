@@ -3517,10 +3517,30 @@ ci_workflow_extract() {
             scope_op[scope_serial] = ""
             scope_close_at[scope_serial] = 0
         }
-        # 独立したパイプラインの失敗位置。末尾なら 2、途中だけなら 1。
-        # 引用・条件リスト・背景実行を含む行は、単純なパイプと断定しない。
-        function pipeline_failure(line,   elements, count, n, cmd, failed) {
+        # OR の右辺が終端ならパイプライン全体の状態を読む。
+        # 後ろに短絡演算子や & が続く場合、ここではステップを終えない。
+        function or_rhs_exempt(segs, ops, k, pipefail, deferred,   failed, earlier) {
+            failed = chain_never_succeeds(segs[k])
+            while (ops[k] == "|") {
+                earlier = earlier || failed
+                k++
+                failed = chain_never_succeeds(segs[k])
+            }
+            if (ops[k] != "" && ops[k] != ";") { return 1 }
+            if (failed) { return 0 }
+            # 未確定の pipefail は、パイプラインを後で判定できる場合だけそちらに任せる。
+            return !(earlier && (pipefail == 1 || (pipefail < 0 && !deferred)))
+        }
+
+        # パイプラインの失敗位置。末尾なら 2、途中だけなら 1。
+        function pipeline_failure(line,   elements, count, n, cmd, failed, or_at) {
             if (!index(line, "|")) { return 0 }
+            # 失敗が確定した左辺に続くパイプラインも、ジョブの shell が決まってから評価する。
+            or_at = index(line, "||")
+            if (or_at && chain_never_succeeds(substr(line, 1, or_at - 1))) {
+                line = substr(line, or_at + 2)
+                if (!index(line, "|")) { return 0 }
+            }
             count = split(line, elements, /[|]/)
             for (n = 1; n <= count; n++) {
                 cmd = trim(elements[n])
@@ -5720,7 +5740,7 @@ ci_workflow_extract() {
                                               && (esc_sub - esc_close <= 0 \
                                                   || ops[esc_chain_end] != "" \
                                                   || esc_chain_or)) \
-                                          || (ops[j] == "||" && !chain_never_succeeds(seg[j + 1])))
+                                          || (ops[j] == "||" && or_rhs_exempt(seg, ops, j + 1, pipefail, pipeline_kind)))
                         # **必ず失敗するコマンドの免除は `return` より素直**（issue #229）。
                         # `errexit` が発火するのは**その並びの最後の要素が失敗したとき**だけなので、
                         # 後ろに `&&` / `||` が続いていれば（＝自分が最後ではない）免除する。

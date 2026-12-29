@@ -645,6 +645,68 @@ jobs:
           echo x | { bash ${SUITE_PATH} && echo ok; } | cat
           echo done"
 
+# || の右辺が false でも、その終了状態を次の演算子が処理する場合がある。
+for recovered_list in \
+    'false || false || true' \
+    'false || false &' \
+    'false || false | cat' \
+    'false || false && true' \
+    'return 1 || false || true' \
+    '(( 0 )) || false || true'
+do
+    assert_wired "失敗がステップを止めない並び（${recovered_list}）" "name: ci
+jobs:
+  type-check:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          ${recovered_list}
+          bash ${SUITE_PATH}
+          echo done"
+done
+
+assert_not_wired "最後の失敗で終わる OR 連鎖はステップを止める" "name: ci
+jobs:
+  type-check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: subject
+        run: |
+          false || false || false
+          bash ${SUITE_PATH}
+          echo done"
+
+assert_not_wired "セミコロンは OR 連鎖の失敗を処理しない" "name: ci
+jobs:
+  type-check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: subject
+        run: |
+          false || false; bash ${SUITE_PATH}
+          echo done"
+
+assert_not_wired "OR 右辺のパイプも pipefail を継承する" "name: ci
+jobs:
+  type-check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: subject
+        run: |
+          set -o pipefail
+          false || false | cat
+          bash ${SUITE_PATH}"
+
+assert_not_wired "OR 右辺のパイプの最後が失敗したら後続は走らない" "name: ci
+jobs:
+  type-check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: subject
+        run: |
+          false || false | false
+          bash ${SUITE_PATH}"
+
 assert_swallowed "set +ex で errexit が落ちている" "name: ci
 jobs:
   type-check:
