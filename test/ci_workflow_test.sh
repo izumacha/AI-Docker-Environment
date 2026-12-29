@@ -4958,6 +4958,8 @@ done
 # （`if true` を挟んだ形だけが PR #148 で閉じていた）。記録の 5 列目（走ると証明できない
 # 理由の数）に連鎖の分を足して、実行の照会から外す
 for chain_call_case in \
+    "実行されない do:while false; do true && bash ${SUITE_PATH}; done" \
+    "then で始まる別のコマンド:if true; then thenX true && bash ${SUITE_PATH}; fi" \
     "素の呼び出し:test -n \"${DOLLAR}RUN\" && bash ${SUITE_PATH}" \
     "ブレースグループ:test -n \"${DOLLAR}RUN\" && { bash ${SUITE_PATH}; }" \
     "部分シェル:test -n \"${DOLLAR}RUN\" && ( bash ${SUITE_PATH} )" \
@@ -5549,6 +5551,8 @@ jobs:
 # 末尾の閉じ（`( true )`）・飾り（`time` / `!`）を落としてから**比べる——生の綴りで
 # `true` と比べていた版では、この 8 形（`( … )` と `{ … }` の中）が `not-wired` に化けた（実測）
 for chain_known_case in \
+    "then の真:if true; then true && bash ${SUITE_PATH}; fi" \
+    "do の真:for f in a; do true && bash ${SUITE_PATH}; done" \
     "真と分かる &&:true && bash ${SUITE_PATH}" \
     "コロンの &&:: && bash ${SUITE_PATH}" \
     "偽の && から || へ:false && echo mid || bash ${SUITE_PATH}" \

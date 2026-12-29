@@ -5038,7 +5038,7 @@ ci_workflow_extract() {
                         # 走らなかった断片は連鎖の状態を変えない（判定は最後に走った結果で決まる）
                         # **判定は `chain_literal_status()` が持つ**（先頭のグループの開きや
                         # `!` を見てから真偽を決める。生の綴りで比べると `( true` が読めない）
-                        if (!unreachable && dead_depth < 0) { chain_status = chain_literal_status(text) }
+                        if (!unreachable && dead_depth < 0) { chain_status = chain_literal_status(struct_text) }
                         # ジョブの控えへ積む。**判定に要る材料（直後の区切り・`set` の明示・深さ）ごと**渡し、
                         # ゲートかどうかの結論はジョブが確定するときに出す
                         nbuf++
