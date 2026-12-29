@@ -1933,6 +1933,15 @@ ci_workflow_extract() {
             # かつ、条件がこの断片で終わっていること（並びで続いていないこと）
             return head_body_opens_next(segs, cur, limit, lines, li, nlines, head_probe)
         }
+        # 固定リストの最初の周回で、本体が短絡リスト一つだけなら、
+        # 先行する break / continue が呼び出しを飛ばす余地はない。
+        function inline_for_chain(head, segs, ops, j, n,   left) {
+            if (head !~ /^for[[:space:]]/ || !head_body_surely_runs(head)) { return 0 }
+            if (j + 3 > n || ops[j] != ";" || ops[j + 2] != ";") { return 0 }
+            if (ops[j + 1] != "&&" && ops[j + 1] != "||") { return 0 }
+            left = trim(segs[j + 1])
+            return (left ~ /^do[[:space:]]+(true|false|:)$/ && trim(segs[j + 3]) == "done")
+        }
         function open_form(t, cached_fn_form, use_cached,   ff, probe) {
             # **自分では階層を開かない飾り（`time` / `!`）の後ろも分類する。**
             # （`eval` は**落とさない**。理由は `strip_struct_wrappers()` の説明）
@@ -5038,7 +5047,7 @@ ci_workflow_extract() {
                         # 走らなかった断片は連鎖の状態を変えない（判定は最後に走った結果で決まる）
                         # **判定は `chain_literal_status()` が持つ**（先頭のグループの開きや
                         # `!` を見てから真偽を決める。生の綴りで比べると `( true` が読めない）
-                        if (!unreachable && dead_depth < 0) { chain_status = chain_literal_status(text) }
+                        if (!unreachable && dead_depth < 0) { chain_status = chain_literal_status(struct_text) }
                         # ジョブの控えへ積む。**判定に要る材料（直後の区切り・`set` の明示・深さ）ごと**渡し、
                         # ゲートかどうかの結論はジョブが確定するときに出す
                         nbuf++
@@ -6141,6 +6150,7 @@ ci_workflow_extract() {
                             # 変えない仕掛けだった。何も変えない仕掛けは「守られている」と
                             # 誤解させるので置かない）
                             inverted = STRUCT_INVERTED
+                            if (open_kind == 2 && inline_for_chain(open_probe, seg, ops, j, nseg)) { open_kind = 1 }
                             # 必ず走る条件（`if true` / `while true`）。**連鎖に守られていればその限りではない**
                             # ——`split_commands` は `&&` で切るので `if true && [ -z "$SKIP" ]; then` の
                             # 断片は `if true` になる。素直に「必ず走る」と読むと、2 トークン足すだけで
