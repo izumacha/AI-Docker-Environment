@@ -3537,8 +3537,40 @@ ci_workflow_extract() {
             }
             return failed
         }
+        # 独立した OR リストを一行分調べる。途中で失敗しても次の句へ進む
+        # 場合は 1、末尾のパイプラインが pipefail 次第なら 2 を返す。
+        # 読めない形には、各断片に対する通常の判定を使う。
+        function continued_or_list(seg, ops, n, defined_fn,   i, cmd) {
+            if (ops[1] != "||") { return 0 }
+            for (i = 1; i <= n; i++) {
+                cmd = trim(seg[i])
+                if (cmd in defined_fn) { return 0 }
+                if (cmd == "true" || cmd == ":") { return (i == n) }
+                # リストの左辺として失敗し、次へ制御を渡せる単純なコマンド。
+                if (cmd !~ /^(false|return[[:space:]]+[0-9]+|[(][(][[:space:]]*[0-9]+[[:space:]]*[)][)])$/ \
+                    || !chain_never_succeeds(cmd)) { return 0 }
+                if (ops[i] == "||") { continue }
+                if (ops[i] == "&") { return (i + 1 == n && trim(seg[n]) == "") }
+                if (ops[i] == "&&") {
+                    # 失敗した左辺から && だけが続けば、残りは短絡する。
+                    while (i < n && ops[i] == "&&") {
+                        if (trim(seg[++i]) !~ /^(true|false|:)$/) { return 0 }
+                    }
+                    return (i == n)
+                }
+                if (ops[i] != "|") { return 0 }
+                # 入力を消費する cat と成功リテラルだけが続く場合に限る。
+                # 任意の末尾コマンドは pipefail が無効でも失敗しうる。
+                while (i < n && ops[i] == "|") {
+                    cmd = trim(seg[++i])
+                    if (cmd !~ /^(cat|true|:)$/ || cmd in defined_fn) { return 0 }
+                }
+                return (i == n) ? 2 : 0
+            }
+            return 0
+        }
         function flush_step(   i, j, nseg, seg, ops, text, errexit, pipefail, joined, njoined, carry, depth, dead_depth, paren, paren_probe, case_depth, prev_op, unreachable, chain_status, uncertain, uncertain_at, subshell, subshell_at, closing, fndef, fndef_at, struct_text, set_probe, set_open_n, set_crossed_sub, set_sub, sub_res_at, set_placed, set_forked, set_masked, set_arm, set_depth, strengthen_base, strengthen_pipe_ok, set_lead_n, set_lead_ok, set_arm_here, set_rest, fn_form, depth_before, case_before, pipe_in, in_fndef_here, pending_fndef, was_pending_fndef, true_at, setw, nsetw, sw, setopt, seton, setbody, setname, weaken_ok, fndef_name, pending_fndef_name, in_fndef_body, fndef_name_here, fnweak_e, fnweak_pipe, fnexit, fnfails, fnret, fncall, fncall_rest, call_probe, fnweak_e_at, fnweak_pipe_at, fn_body_depth, fn_cancel_ok, open_probe, open_kind, open_rest_probe, first_open, od, entry_errexit, entry_pipefail, errexit_before, pipefail_before, closed_entry_e, closed_entry_p, closed_entry_seen, closed_subshell, closed_uncertain, chain_in, inverted, arm_masked, arm_at, arm_expected, case_scope, opens_case, opens_case_here, case_opens_at, close_probe, close_rest, close_first, open_head, esac_probe, esac_rest, esac_first, dead_probe, dead_lead, dead_scope, dead_scope_here, close_n, exit_seen, end_top, end_ret, end_exit, end_ret_n, end_exit_n, end_kill, end_nkill, end_kill_ret, end_kill_exit, end_ks, ek, chain_at, chain_depth, loop_at, call_inverted, esc_inverted, call_condition, esc_condition, esc_ret_exempt, esc_is_fail, esc_fail_exempt, ret_shell_here, exit_shell_here, ret_new_at, ret_new_scope, exit_is_ret, esc_is_return, esc_is_loop_escape, esc_ends_shell, esc_loop_at, esc_ends_loop, esc_return_local, closed_sub_seen, closed_sub_e, closed_sub_p, sub_id, open_stripped, head_inverted, inverted_at, closed_inverted, sub_serial, depth_in, cmd_rest, cmd_sub, cmd_fndef, cmd_fnname, cmd_fnat, fn_name_here, esc_probe, esc_is_exit, esc_sub, esc_paren, esc_sub_depth, esc_close, esc_tail, esc_chain_end, esc_chain_or, sub_lead_in, fn_lead, call_sub, call_weak_at, call_weak_sub, exit_here, exit_sub,
-                              pipeline_start, pipeline_kind, cmd_opens, run_depth, rec_at, nclosed_scope, closed_scope, ci) {
+                              pipeline_start, pipeline_kind, or_continues, defined_fn, cmd_opens, run_depth, rec_at, nclosed_scope, closed_scope, ci) {
             # **シェルのオプションはステップごとにリセットする。** ステップは 1 つずつ
             # 別のシェルで走るので、前のステップの `set +e` / `pipefail` は引き継がれない。
             # **控えるのは `set` で明示された分だけ（-1 = 明示なし）。** シェルの既定と突き合わせるのは
@@ -3641,8 +3673,12 @@ ci_workflow_extract() {
                 for (i = 1; i <= njoined; i++) {
                     # 1 つの論理行を断片に切る
                     pipeline_start = nbuf + 1
-                    pipeline_kind = (depth == 0 && (prev_op == "" || prev_op == ";")) ? pipeline_failure(joined[i]) : 0
                     nseg = split_commands(joined[i], seg, ops)
+                    pipeline_kind = 0; or_continues = 0
+                    if (depth == 0 && (prev_op == "" || prev_op == ";")) {
+                        or_continues = continued_or_list(seg, ops, nseg, defined_fn)
+                        pipeline_kind = (or_continues == 2) ? 1 : pipeline_failure(joined[i])
+                    }
                     for (j = 1; j <= nseg; j++) {
                         # 前後の空白を落として本文だけにする。**内側のタブは空白へ潰す**——
                         # 控えはタブ区切りで持つので、本文にタブが残ると 6 列目がそこで切れ、
@@ -3997,6 +4033,7 @@ ci_workflow_extract() {
                         fn_name_here = (fn_form == 2 || was_pending_fndef) ? fndef_name_here \
                                        : ((cmd_fndef == 1 && cmd_sub == 0) ? cmd_fnname : "")
                         if (fn_name_here != "") {
+                            defined_fn[fn_name_here] = 1
                             fnweak_e[fn_name_here] = 0
                             fnweak_pipe[fn_name_here] = 0
                             # 無条件の `exit` の台帳も同じところで消す（issue #189）。
@@ -5720,7 +5757,7 @@ ci_workflow_extract() {
                                               && (esc_sub - esc_close <= 0 \
                                                   || ops[esc_chain_end] != "" \
                                                   || esc_chain_or)) \
-                                          || (ops[j] == "||" && !chain_never_succeeds(seg[j + 1])))
+                                          || (ops[j] == "||" && (or_continues || !chain_never_succeeds(seg[j + 1]))))
                         # **必ず失敗するコマンドの免除は `return` より素直**（issue #229）。
                         # `errexit` が発火するのは**その並びの最後の要素が失敗したとき**だけなので、
                         # 後ろに `&&` / `||` が続いていれば（＝自分が最後ではない）免除する。
@@ -6423,6 +6460,17 @@ ci_workflow_extract() {
                         arm_expected = (case_depth > case_before && !case_arm_consumed(struct_text)) \
                                        || (arm_expected && !set_arm_here && ops[j] == "|")
                     }
+                    # sh では関数外の return がスクリプトを終了する。シェルは
+                    # 後置の defaults でも決まるため、判定は flush_job まで待つ。
+                    # 背景実行とパイプ内の return は親シェルを終了させない。
+                    if (or_continues && ops[nseg - 1] != "&") {
+                        for (j = 1; j <= nseg; j++) {
+                            if (ops[j] != "|" && trim(seg[j]) ~ /^return[[:space:]]/) {
+                                or_return_entry[nbuf] = pipeline_start
+                                break
+                            }
+                        }
+                    }
                     if (pipeline_kind && nbuf >= pipeline_start) {
                         pipeline_end_kind[nbuf] = pipeline_kind
                         pipeline_entry[nbuf] = pipeline_start
@@ -6573,6 +6621,12 @@ ci_workflow_extract() {
                 for (i = 1; i <= nbuf; i++) {
                     split(buf[i], parts, "\t")
                     gate = (stopped_step == rec_stepid[i]) ? 0 : record_gates(i)
+                    if (i in or_return_entry) {
+                        entry = or_return_entry[i]
+                        if (rec_shell[entry] == "sh" && !rec_dead[entry] && !rec_unc[entry]) {
+                            stopped_step = rec_stepid[i]
+                        }
+                    }
                     if (i in pipeline_end_kind) {
                         entry = pipeline_entry[i]
                         if (rec_e[entry] && !rec_dead[entry] && !rec_unc[entry] && (pipeline_end_kind[i] == 2 || rec_p[entry])) {
@@ -6650,6 +6704,7 @@ ci_workflow_extract() {
             for (i = 1; i <= nenv; i++) { delete envbuf[i] }
             nenv = 0
             for (i = 1; i <= nbuf; i++) {
+                delete or_return_entry[i]
                 delete pipeline_entry[i]; delete pipeline_end_kind[i]
                 delete buf[i]; delete rec_scope[i]; delete rec_dead[i]; delete rec_unc[i]; delete rec_opened[i]
                 delete rec_stepid[i]; delete rec_txt[i]; delete rec_opx[i]; delete rec_e[i]; delete rec_p[i]; delete rec_shell[i]
