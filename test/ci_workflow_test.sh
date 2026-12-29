@@ -552,6 +552,49 @@ jobs:
           done
           bash ${SUITE_PATH}"
 
+assert_not_wired "1 行関数が false を返すと後続のスイートは走らない" "name: ci
+jobs:
+  type-check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: subject
+        run: |
+          f() { false; }
+          f
+          bash ${SUITE_PATH}"
+
+assert_not_wired "function 形式でも失敗が呼び出し元へ伝わる" "name: ci
+jobs:
+  type-check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: subject
+        run: |
+          function f { false; }
+          f
+          bash ${SUITE_PATH}"
+
+assert_wired "関数の失敗を呼び出し元で処理すれば後続は走る" "name: ci
+jobs:
+  type-check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: subject
+        run: |
+          f() { false; }
+          f || true
+          bash ${SUITE_PATH}"
+
+assert_wired "定義しただけの false は後続を止めない" "name: ci
+jobs:
+  type-check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: subject
+        run: |
+          f() { false; }
+          bash ${SUITE_PATH}"
+
 assert_swallowed "set +ex で errexit が落ちている" "name: ci
 jobs:
   type-check:
