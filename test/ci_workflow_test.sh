@@ -625,6 +625,26 @@ jobs:
           bash ${SUITE_PATH} && ( echo a &&
           true )"
 
+assert_wired "パイプ右端のグループの失敗は親に伝わる" "name: ci
+jobs:
+  type-check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: subject
+        run: |
+          echo x | { bash ${SUITE_PATH} && echo ok; }
+          echo done"
+
+assert_not_wired "パイプ中間のグループの失敗は末尾の成功に隠れる" "name: ci
+jobs:
+  type-check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: subject
+        run: |
+          echo x | { bash ${SUITE_PATH} && echo ok; } | cat
+          echo done"
+
 assert_swallowed "set +ex で errexit が落ちている" "name: ci
 jobs:
   type-check:
