@@ -6460,6 +6460,17 @@ ci_workflow_extract() {
                         arm_expected = (case_depth > case_before && !case_arm_consumed(struct_text)) \
                                        || (arm_expected && !set_arm_here && ops[j] == "|")
                     }
+                    # sh では関数外の return がスクリプトを終了する。シェルは
+                    # 後置の defaults でも決まるため、判定は flush_job まで待つ。
+                    # 背景実行とパイプ内の return は親シェルを終了させない。
+                    if (or_continues && ops[nseg - 1] != "&") {
+                        for (j = 1; j <= nseg; j++) {
+                            if (ops[j] != "|" && trim(seg[j]) ~ /^return[[:space:]]/) {
+                                or_return_entry[nbuf] = pipeline_start
+                                break
+                            }
+                        }
+                    }
                     if (pipeline_kind && nbuf >= pipeline_start) {
                         pipeline_end_kind[nbuf] = pipeline_kind
                         pipeline_entry[nbuf] = pipeline_start
@@ -6610,6 +6621,12 @@ ci_workflow_extract() {
                 for (i = 1; i <= nbuf; i++) {
                     split(buf[i], parts, "\t")
                     gate = (stopped_step == rec_stepid[i]) ? 0 : record_gates(i)
+                    if (i in or_return_entry) {
+                        entry = or_return_entry[i]
+                        if (rec_shell[entry] == "sh" && !rec_dead[entry] && !rec_unc[entry]) {
+                            stopped_step = rec_stepid[i]
+                        }
+                    }
                     if (i in pipeline_end_kind) {
                         entry = pipeline_entry[i]
                         if (rec_e[entry] && !rec_dead[entry] && !rec_unc[entry] && (pipeline_end_kind[i] == 2 || rec_p[entry])) {
@@ -6687,6 +6704,7 @@ ci_workflow_extract() {
             for (i = 1; i <= nenv; i++) { delete envbuf[i] }
             nenv = 0
             for (i = 1; i <= nbuf; i++) {
+                delete or_return_entry[i]
                 delete pipeline_entry[i]; delete pipeline_end_kind[i]
                 delete buf[i]; delete rec_scope[i]; delete rec_dead[i]; delete rec_unc[i]; delete rec_opened[i]
                 delete rec_stepid[i]; delete rec_txt[i]; delete rec_opx[i]; delete rec_e[i]; delete rec_p[i]; delete rec_shell[i]

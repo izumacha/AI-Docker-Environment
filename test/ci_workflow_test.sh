@@ -665,6 +665,28 @@ jobs:
           echo done"
 done
 
+assert_not_wired "sh のトップレベルの return は OR 連鎖を抜けてステップを終了する" "name: ci
+jobs:
+  type-check:
+    runs-on: ubuntu-latest
+    steps:
+      - shell: sh
+        run: |
+          return 1 || false || true
+          bash ${SUITE_PATH}"
+
+assert_not_wired "後置の defaults で指定した sh でも return はステップを終了する" "name: ci
+jobs:
+  type-check:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          false || return 1 || true
+          bash ${SUITE_PATH}
+    defaults:
+      run:
+        shell: sh"
+
 for failing_list in \
     'false || false || false' \
     'false || false; true' \
