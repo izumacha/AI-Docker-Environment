@@ -514,6 +514,44 @@ jobs:
     steps:
       - run: bash ${SUITE_PATH} >| log | cat"
 
+assert_not_wired "算術 for の done は外のグループを閉じない" "name: ci
+jobs:
+  type-check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: subject
+        run: |
+          {
+          for((i=0;i<1;i++)); do
+          :
+          done
+          bash ${SUITE_PATH}
+          } || true"
+
+assert_not_wired "算術 for の break より後の呼び出しは走らない" "name: ci
+jobs:
+  type-check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: subject
+        run: |
+          for((i=0;i<1;i++)); do
+          break
+          bash ${SUITE_PATH}
+          done"
+
+assert_wired "算術 for を閉じた後の呼び出しは走る" "name: ci
+jobs:
+  type-check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: subject
+        run: |
+          for((i=0;i<1;i++)); do
+          :
+          done
+          bash ${SUITE_PATH}"
+
 assert_swallowed "set +ex で errexit が落ちている" "name: ci
 jobs:
   type-check:
