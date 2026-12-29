@@ -645,6 +645,62 @@ jobs:
           echo x | { bash ${SUITE_PATH} && echo ok; } | cat
           echo done"
 
+# || の右辺が false でも、その終了状態を次の演算子が処理する場合がある。
+for recovered_list in \
+    'false || false || true' \
+    'false || false &' \
+    'false || false | cat' \
+    'false || false && true' \
+    'return 1 || false || true' \
+    '(( 0 )) || false || true'
+do
+    assert_wired "失敗がステップを止めない並び（${recovered_list}）" "name: ci
+jobs:
+  type-check:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          ${recovered_list}
+          bash ${SUITE_PATH}
+          echo done"
+done
+
+for failing_list in \
+    'false || false || false' \
+    'false || false; true' \
+    'false || false | false' \
+    'false || false | test -f missing' \
+    'false || false | cat' \
+    'false || false | true || false' \
+    '( false || false && true )' \
+    '( false || false | true && true )' \
+    '{ false || false | true || false; }' \
+    'return 1 || return 1 || false'
+do
+    assert_not_wired "bash の OR 連鎖が失敗すると後続は走らない（${failing_list}）" "name: ci
+jobs:
+  type-check:
+    runs-on: ubuntu-latest
+    steps:
+      - shell: bash
+        run: |
+          ${failing_list}
+          bash ${SUITE_PATH}"
+done
+
+for negated_pipeline in '! true | false' 'time ! true | false'
+do
+    assert_wired "反転したパイプラインは成功する（${negated_pipeline}）" "name: ci
+jobs:
+  type-check:
+    runs-on: ubuntu-latest
+    steps:
+      - shell: bash
+        run: |
+          false || ${negated_pipeline}
+          bash ${SUITE_PATH}"
+done
+
 assert_swallowed "set +ex で errexit が落ちている" "name: ci
 jobs:
   type-check:
