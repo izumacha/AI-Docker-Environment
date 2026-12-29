@@ -4958,6 +4958,7 @@ done
 # （`if true` を挟んだ形だけが PR #148 で閉じていた）。記録の 5 列目（走ると証明できない
 # 理由の数）に連鎖の分を足して、実行の照会から外す
 for chain_call_case in \
+    "先行する条件付き break:for f in a; do if test -n \"${DOLLAR}SKIP\"; then break; fi; true && bash ${SUITE_PATH}; done" \
     "実行されない do:while false; do true && bash ${SUITE_PATH}; done" \
     "then で始まる別のコマンド:if true; then thenX true && bash ${SUITE_PATH}; fi" \
     "素の呼び出し:test -n \"${DOLLAR}RUN\" && bash ${SUITE_PATH}" \
