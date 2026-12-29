@@ -3519,12 +3519,21 @@ ci_workflow_extract() {
         }
         # OR の右辺が終端ならパイプライン全体の状態を読む。
         # 後ろに短絡演算子や & が続く場合、ここではステップを終えない。
-        function or_rhs_exempt(segs, ops, k, pipefail, deferred,   failed, earlier) {
+        function or_rhs_exempt(segs, ops, k, pipefail, deferred, sub_tail,   failed, earlier, tail) {
+            # ! はパイプライン全体に掛かり、そのパイプラインは errexit の対象外。
+            if (ops[k] == "|" && trim(segs[k]) ~ /^![[:space:]]/) { return 1 }
             failed = chain_never_succeeds(segs[k])
             while (ops[k] == "|") {
                 earlier = earlier || failed
                 k++
                 failed = chain_never_succeeds(segs[k])
+            }
+            # 部分シェルの終端で失敗した左辺から && だけが続くと、
+            # 右辺はすべて飛ばされ、親は部分シェルの非ゼロを受け取る。
+            if (sub_tail && (failed || (earlier && pipefail == 1)) && ops[k] == "&&") {
+                tail = k
+                while (ops[tail] == "&&") { tail++ }
+                if (ops[tail] == "") { return 0 }
             }
             if (ops[k] != "" && ops[k] != ";") { return 1 }
             if (failed) { return 0 }
@@ -3532,15 +3541,26 @@ ci_workflow_extract() {
             return !(earlier && (pipefail == 1 || (pipefail < 0 && !deferred)))
         }
 
-        # パイプラインの失敗位置。末尾なら 2、途中だけなら 1。
-        function pipeline_failure(line,   elements, count, n, cmd, failed, or_at) {
+        # OR リストが失敗するのは全候補が失敗するとき。
+        # 途中の失敗だけなら 1（pipefail 次第）、末尾も失敗するなら 2。
+        function pipeline_failure(line,   arms, n, count, kind, result, saw_pipe) {
             if (!index(line, "|")) { return 0 }
-            # 失敗が確定した左辺に続くパイプラインも、ジョブの shell が決まってから評価する。
-            or_at = index(line, "||")
-            if (or_at && chain_never_succeeds(substr(line, 1, or_at - 1))) {
-                line = substr(line, or_at + 2)
-                if (!index(line, "|")) { return 0 }
+            count = split(line, arms, /[|][|]/)
+            result = 2
+            for (n = 1; n <= count; n++) {
+                if (index(arms[n], "|")) {
+                    saw_pipe = 1
+                    kind = simple_pipeline_failure(arms[n])
+                } else {
+                    kind = chain_never_succeeds(arms[n]) ? 2 : 0
+                }
+                if (!kind) { return 0 }
+                if (kind == 1) { result = 1 }
             }
+            return saw_pipe ? result : 0
+        }
+
+        function simple_pipeline_failure(line,   elements, count, n, cmd, failed) {
             count = split(line, elements, /[|]/)
             for (n = 1; n <= count; n++) {
                 cmd = trim(elements[n])
@@ -5740,7 +5760,7 @@ ci_workflow_extract() {
                                               && (esc_sub - esc_close <= 0 \
                                                   || ops[esc_chain_end] != "" \
                                                   || esc_chain_or)) \
-                                          || (ops[j] == "||" && or_rhs_exempt(seg, ops, j + 1, pipefail, pipeline_kind)))
+                                          || (ops[j] == "||" && or_rhs_exempt(seg, ops, j + 1, pipefail, pipeline_kind, esc_sub > esc_close)))
                         # **必ず失敗するコマンドの免除は `return` より素直**（issue #229）。
                         # `errexit` が発火するのは**その並びの最後の要素が失敗したとき**だけなので、
                         # 後ろに `&&` / `||` が続いていれば（＝自分が最後ではない）免除する。

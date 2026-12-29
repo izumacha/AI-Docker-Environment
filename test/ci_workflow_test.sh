@@ -707,6 +707,48 @@ jobs:
           false || false | false
           bash ${SUITE_PATH}"
 
+assert_not_wired "OR 連鎖の途中で pipefail が後続の false を実行させる" "name: ci
+jobs:
+  type-check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: subject
+        run: |
+          set -o pipefail
+          false || false | true || false
+          bash ${SUITE_PATH}"
+
+assert_wired "パイプライン全体の反転が右辺の失敗を成功にする" "name: ci
+jobs:
+  type-check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: subject
+        run: |
+          false || ! true | false
+          bash ${SUITE_PATH}"
+
+assert_not_wired "部分シェルの最後で短絡された AND は失敗状態を親へ返す" "name: ci
+jobs:
+  type-check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: subject
+        run: |
+          ( false || false && true )
+          bash ${SUITE_PATH}"
+
+assert_not_wired "部分シェル内の pipefail が短絡した AND の終了状態を決める" "name: ci
+jobs:
+  type-check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: subject
+        run: |
+          set -o pipefail
+          ( false || false | true && true )
+          bash ${SUITE_PATH}"
+
 assert_swallowed "set +ex で errexit が落ちている" "name: ci
 jobs:
   type-check:
