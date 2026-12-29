@@ -6354,21 +6354,6 @@ ci_workflow_extract() {
                             ret_shell_here = 0
                             exit_shell_here = 0
                         }
-                        # **この断片が開いた階層すべてに、断片に入る前のオプションを控える**
-                        # （下の「フォークした複合の巻き戻し」で使う）。`errexit_before` /
-                        # `pipefail_before` は断片の間ずっと同じ値なので、開き方（制御構造・
-                        # 関数・ブレース・括弧）ごとに書き分ける必要はなく、**開き終わった
-                        # ここ 1 か所**で足りる。写しを増やすと「入口の姿」に何を含めるかを
-                        # 変えたときに片方だけが取り残される（同ファイルが繰り返し避けている形）
-                        while (od < depth) {
-                            od++; entry_errexit[od] = errexit_before; entry_pipefail[od] = pipefail_before
-                            # **階層ごとに「部分シェルか」を控える**（issue #191）。errexit の免除は
-                            # 同じシェルの中では外へ出ても続くが、部分シェルを出ると終了状態として
-                            # 親に渡り、そこで errexit が改めて落とす（実測: `( bash <スイート> &&
-                            # echo ok )` ＋ `echo done` は GATES、`{ bash <スイート> && echo ok ; }` ＋
-                            # `echo done` は NOGATE）
-                            scope_sub[scope_at[od]] = subshell_at[od] ? 1 : 0
-                        }
                         # **パイプの構成要素として開いた複合コマンドは子シェルで走る。**
                         # `echo x | while read -r l; do set +e; done` の `set +e` は親へ漏れないので、
                         # 印を付けないと「走るかもしれない握り潰し」として反映し、
@@ -6397,6 +6382,21 @@ ci_workflow_extract() {
                             && case_before == 0 && !(ops[j] == "|" && case_depth > 0 && !pipe_in) \
                             && !subshell_at[depth_before + 1]) {
                             subshell_at[depth_before + 1] = 1; subshell++; sub_serial++; sub_id[depth_before + 1] = sub_serial
+                        }
+                        # **この断片が開いた階層すべてに、断片に入る前のオプションを控える**
+                        # （下の「フォークした複合の巻き戻し」で使う）。`errexit_before` /
+                        # `pipefail_before` は断片の間ずっと同じ値なので、開き方（制御構造・
+                        # 関数・ブレース・括弧）ごとに書き分ける必要はなく、**開き終わった
+                        # ここ 1 か所**で足りる。写しを増やすと「入口の姿」に何を含めるかを
+                        # 変えたときに片方だけが取り残される（同ファイルが繰り返し避けている形）
+                        while (od < depth) {
+                            od++; entry_errexit[od] = errexit_before; entry_pipefail[od] = pipefail_before
+                            # **階層ごとに「部分シェルか」を控える**（issue #191）。errexit の免除は
+                            # 同じシェルの中では外へ出ても続くが、部分シェルを出ると終了状態として
+                            # 親に渡り、そこで errexit が改めて落とす（実測: `( bash <スイート> &&
+                            # echo ok )` ＋ `echo done` は GATES、`{ bash <スイート> && echo ok ; }` ＋
+                            # `echo done` は NOGATE）
+                            scope_sub[scope_at[od]] = subshell_at[od] ? 1 : 0
                         }
                         # **連鎖で入った階層も控える**（issue #151 の実測）。
                         # `[ "$c" -eq 2 ] || { echo "FAIL: …"; exit 1; }` の `exit` は `;` の後ろなので
