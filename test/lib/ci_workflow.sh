@@ -3541,7 +3541,7 @@ ci_workflow_extract() {
             }
             return failed
         }
-        function flush_step(   i, j, nseg, seg, ops, text, errexit, pipefail, joined, njoined, carry, depth, dead_depth, paren, paren_probe, case_depth, prev_op, unreachable, chain_status, uncertain, uncertain_at, subshell, subshell_at, closing, fndef, fndef_at, struct_text, set_probe, set_open_n, set_crossed_sub, set_sub, sub_res_at, set_placed, set_forked, set_masked, set_arm, set_depth, strengthen_base, strengthen_pipe_ok, set_lead_n, set_lead_ok, set_arm_here, set_rest, fn_form, depth_before, case_before, pipe_in, in_fndef_here, pending_fndef, was_pending_fndef, true_at, setw, nsetw, sw, setopt, seton, setbody, setname, weaken_ok, fndef_name, pending_fndef_name, in_fndef_body, fndef_name_here, fnweak_e, fnweak_pipe, fnexit, fnret, fncall, fncall_rest, call_probe, fnweak_e_at, fnweak_pipe_at, fn_body_depth, fn_cancel_ok, open_probe, open_kind, open_rest_probe, first_open, od, entry_errexit, entry_pipefail, errexit_before, pipefail_before, closed_entry_e, closed_entry_p, closed_entry_seen, closed_subshell, closed_uncertain, chain_in, inverted, arm_masked, arm_at, arm_expected, case_scope, opens_case, opens_case_here, case_opens_at, close_probe, close_rest, close_first, open_head, esac_probe, esac_rest, esac_first, dead_probe, dead_lead, dead_scope, dead_scope_here, close_n, exit_seen, end_top, end_ret, end_exit, end_ret_n, end_exit_n, end_kill, end_nkill, end_kill_ret, end_kill_exit, end_ks, ek, chain_at, chain_depth, loop_at, call_inverted, esc_inverted, call_condition, esc_condition, esc_ret_exempt, esc_is_fail, esc_fail_exempt, ret_shell_here, exit_shell_here, ret_new_at, ret_new_scope, exit_is_ret, esc_is_return, esc_is_loop_escape, esc_ends_shell, esc_loop_at, esc_ends_loop, esc_return_local, closed_sub_seen, closed_sub_e, closed_sub_p, sub_id, open_stripped, head_inverted, inverted_at, closed_inverted, sub_serial, depth_in, cmd_rest, cmd_sub, cmd_fndef, cmd_fnname, cmd_fnat, fn_name_here, esc_probe, esc_is_exit, esc_sub, esc_paren, esc_sub_depth, esc_close, esc_tail, esc_chain_end, esc_chain_or, sub_lead_in, fn_lead, call_sub, call_weak_at, call_weak_sub, exit_here, exit_sub,
+        function flush_step(   i, j, nseg, seg, ops, text, errexit, pipefail, joined, njoined, carry, depth, dead_depth, paren, paren_probe, case_depth, prev_op, unreachable, chain_status, uncertain, uncertain_at, subshell, subshell_at, closing, fndef, fndef_at, struct_text, set_probe, set_open_n, set_crossed_sub, set_sub, sub_res_at, set_placed, set_forked, set_masked, set_arm, set_depth, strengthen_base, strengthen_pipe_ok, set_lead_n, set_lead_ok, set_arm_here, set_rest, fn_form, depth_before, case_before, pipe_in, in_fndef_here, pending_fndef, was_pending_fndef, true_at, setw, nsetw, sw, setopt, seton, setbody, setname, weaken_ok, fndef_name, pending_fndef_name, in_fndef_body, fndef_name_here, fnweak_e, fnweak_pipe, fnexit, fnfails, fnret, fncall, fncall_rest, call_probe, fnweak_e_at, fnweak_pipe_at, fn_body_depth, fn_cancel_ok, open_probe, open_kind, open_rest_probe, first_open, od, entry_errexit, entry_pipefail, errexit_before, pipefail_before, closed_entry_e, closed_entry_p, closed_entry_seen, closed_subshell, closed_uncertain, chain_in, inverted, arm_masked, arm_at, arm_expected, case_scope, opens_case, opens_case_here, case_opens_at, close_probe, close_rest, close_first, open_head, esac_probe, esac_rest, esac_first, dead_probe, dead_lead, dead_scope, dead_scope_here, close_n, exit_seen, end_top, end_ret, end_exit, end_ret_n, end_exit_n, end_kill, end_nkill, end_kill_ret, end_kill_exit, end_ks, ek, chain_at, chain_depth, loop_at, call_inverted, esc_inverted, call_condition, esc_condition, esc_ret_exempt, esc_is_fail, esc_fail_exempt, ret_shell_here, exit_shell_here, ret_new_at, ret_new_scope, exit_is_ret, esc_is_return, esc_is_loop_escape, esc_ends_shell, esc_loop_at, esc_ends_loop, esc_return_local, closed_sub_seen, closed_sub_e, closed_sub_p, sub_id, open_stripped, head_inverted, inverted_at, closed_inverted, sub_serial, depth_in, cmd_rest, cmd_sub, cmd_fndef, cmd_fnname, cmd_fnat, fn_name_here, esc_probe, esc_is_exit, esc_sub, esc_paren, esc_sub_depth, esc_close, esc_tail, esc_chain_end, esc_chain_or, sub_lead_in, fn_lead, call_sub, call_weak_at, call_weak_sub, exit_here, exit_sub,
                               pipeline_start, pipeline_kind, cmd_opens, run_depth, rec_at, nclosed_scope, closed_scope, ci) {
             # **シェルのオプションはステップごとにリセットする。** ステップは 1 つずつ
             # 別のシェルで走るので、前のステップの `set +e` / `pipefail` は引き継がれない。
@@ -4008,6 +4008,10 @@ ci_workflow_extract() {
                             # 古い記録が勝ち、**正しくゲートしているスイートを「未配線」と
                             # 誤報**して required なジョブを赤くする（向きが逆の fail-closed）
                             fnexit[fn_name_here] = 0
+                            # 単一コマンドで終わる定義の終了状態は、呼び出し位置の errexit で評価する。
+                            fnfails[fn_name_here] = (fn_form == 2 && depth == 0 && !pipe_in && !chain_in && !unreachable \
+                                && ops[j] == ";" && trim(seg[j + 1]) == "}" && (ops[j + 1] == "" || ops[j + 1] == ";") \
+                                && chain_literal_status(open_rest(struct_text, 3)) == "f")
                             # 手前の `return` の控えも同じところで消す（同じ理由）
                             fnret[fn_name_here] = 0
                         }
@@ -5436,9 +5440,9 @@ ci_workflow_extract() {
                         # 入力が無いということ。**順序は正しさの根拠であって守られた不変条件
                         # ではない**ので、「ピンがあるから安全」と読まないこと
                         esc_is_fail = (!esc_is_exit && !esc_is_return && !esc_is_loop_escape \
-                                       && chain_never_succeeds(seg[j]) && !CHAIN_PROBE_FLIP)
-                        # **残る境界**（レビュー 13〜14 巡目。**(a)〜(d) は `main` でも誤るので
-                        # この差分の退行ではないが、(e) は違う**——あちらはこの差分が交換した
+                                       && ((chain_never_succeeds(seg[j]) && !CHAIN_PROBE_FLIP) || ((text in fnfails) && fnfails[text])))
+                        # **残る境界**（レビュー 13〜14 巡目。**(a)〜(c) は `main` でも誤るので
+                        # この差分の退行ではないが、(d) は違う**——あちらはこの差分が交換した
                         # 形で、`main` は正しく答える。次に触る人が同じ所で迷わないように残す。
                         # **件数は書かない**——足したときにこの数字だけが古くなる）:
                         # (a) **この区間が答えるのは「いまのシェルで `errexit` が発火するか」
@@ -5476,18 +5480,7 @@ ci_workflow_extract() {
                         #     `set -o pipefail` ＋ `false | cat` は拾えない（真値 NOGATE）。
                         #     `set_forked` は `pipefail` の状態を見ないので、issue #203 で入れた
                         #     「複合の中の `pipefail` を読む」機構とここが組み合わさっていない
-                        # (d) **1 行で書いた関数定義の本文は断片に割れない**ので、
-                        #     `f() { false; }` ＋ `f` ＋ スイートは wired（真値 NOGATE。
-                        #     `function f { false; }` も同じ。**issue #234**）。複数行形
-                        #     （`f() {` 改行 `false` 改行 `}`）は本文の `false` が自分の断片に
-                        #     なるのでこの分類が効き、この差分が直して not-wired になっている
-                        #     ——つまり**定義の書き方だけで答えが割れる**。`f() { exit 1; }` が
-                        #     正しく答えられているのは、`exit` 側が `function_body_rest()` を
-                        #     通した `call_probe` で**定義の本文を読む別の経路**を持つから。
-                        #     直すには「本文が必ず失敗する関数の呼び出しはシェルを終わらせる」を
-                        #     関数の台帳へ載せる必要があり、呼ばれた関数の本文を扱う issue #231 と
-                        #     同じ機構に当たる。
-                        # (e) **これは `main` でも誤る境界ではなく、この差分が交換したもの**
+                        # (d) **これは `main` でも誤る境界ではなく、この差分が交換したもの**
                         #     （**issue #235**。レビュー 14 巡目に 2 つのレビューが独立に指摘）。
                         #     `errexit` は **`&&` の左辺*全体*で抑止される**ので、閉じに `&&` が
                         #     付く複合の中の失敗は親へ届かない——`{` `false` スイート `} && true` は
