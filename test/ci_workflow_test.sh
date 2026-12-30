@@ -552,6 +552,38 @@ jobs:
           done
           bash ${SUITE_PATH}"
 
+# #260: Compare the reachability of the next command with Bash errexit.
+for function_case in \
+    'f() { false; }; f' \
+    'f() { false; }; f > /dev/null' \
+    'f() { false; }; if true; then f; fi' \
+    'f() { false; }; ( f )' \
+    'f() { return 1; }; f' \
+    'f() { return 2; }; f' \
+    'f() { return 256; }; f' \
+    'f() { return 0; }; f' \
+    'f() { false; }; f || true' \
+    'f() { false; }; if f; then :; fi' \
+    'f() { false; }; ! f' \
+    'f() { false; }; f | cat' \
+    'f() { false; }; f() { true; }; f' \
+    'f() { false; }; set +e; f; set -e'; do
+    if bash -ec "${function_case}; exit 0"; then
+        function_assert=assert_wired
+    else
+        function_assert=assert_not_wired
+    fi
+    "${function_assert}" "#260 ${function_case}" "name: ci
+jobs:
+  type-check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: subject
+        run: |
+          ${function_case}
+          bash ${SUITE_PATH}"
+done
+
 assert_not_wired "1 行関数が false を返すと後続のスイートは走らない" "name: ci
 jobs:
   type-check:
