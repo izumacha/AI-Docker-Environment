@@ -559,6 +559,16 @@ for function_case in \
     'f() { false; }; if true; then f; fi' \
     'f() { false; }; ( f )' \
     'f() { return 1; }; f' \
+    "f() { false; }; eval 'f || true'" \
+    'f() { false; }; eval "f || true"' \
+    "f() { false; }; eval 'f | cat'" \
+    "f() { false; }; eval 'f &'" \
+    "f() { false; }; eval 'f && echo hi || echo fallback'" \
+    "f() { return 1; }; eval 'f || true'" \
+    "f() { false; }; eval 'f'" \
+    'f() { false; }; f>/dev/null' \
+    'f() { return 01; }; f' \
+    'f() { ! true; }; f' \
     'f() { return 2; }; f' \
     'f() { return 256; }; f' \
     'f() { return 0; }; f' \
@@ -568,7 +578,8 @@ for function_case in \
     'f() { false; }; f | cat' \
     'f() { false; }; f() { true; }; f' \
     'f() { false; }; set +e; f; set -e'; do
-    if bash -ec "${function_case}; exit 0"; then
+    if [[ $(bash -ec "${function_case}
+echo reached" | tail -n 1) == reached ]]; then
         function_assert=assert_wired
     else
         function_assert=assert_not_wired

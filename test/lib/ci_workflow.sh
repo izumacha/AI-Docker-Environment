@@ -2707,6 +2707,7 @@ ci_workflow_extract() {
             # そこにあってもシェルは終わらない（実測で `if return 0; then : ; fi` 改行
             # `bash <スイート>` は真値 GATES。issue #204 のレビュー 2 巡目）
             CMD_PREFIX_CONDITION = 0
+            CMD_PREFIX_COMPLEX_EVAL = 0
             # 剥がせるものが無くなるまで繰り返す（入れ子で重なることがある）
             while (1) {
                 # ブレースグループは同じシェルで走る
@@ -2721,7 +2722,14 @@ ci_workflow_extract() {
                 # ための本文で、剥がすと深さの勘定が壊れる。**`set` と呼び出しを探す側でだけ**落とす
                 if (sub(/^(if|elif|while|until)[[:space:]]+/, "", probe)) { CMD_PREFIX_CONDITION = 1; continue }
                 # `eval` は現在のシェルで走るので、引用を外して中身を見る
-                if (sub(/^eval[[:space:]]+/, "", probe)) { gsub(/["\047]/, "", probe); continue }
+                if (sub(/^eval[[:space:]]+/, "", probe)) {
+                    # eval の引数は実行時に再解析される。外側の ops[] に内側の演算子は載らない。
+                    if (probe !~ /^([A-Za-z_][A-Za-z0-9_]*|"[A-Za-z_][A-Za-z0-9_]*"|\047[A-Za-z_][A-Za-z0-9_]*\047)$/) {
+                        CMD_PREFIX_COMPLEX_EVAL = 1
+                    }
+                    gsub(/["\047]/, "", probe)
+                    continue
+                }
                 # `\set` はエイリアス展開を止めるだけで、呼ぶ組み込み・関数は同じ
                 if (sub(/^\\[[:space:]]*/, "", probe)) { continue }
                 # `! set +e` は終了状態を反転するだけ。オプションの変更はそのまま効く。
@@ -3584,7 +3592,7 @@ ci_workflow_extract() {
             }
             return 0
         }
-        function flush_step(   i, j, nseg, seg, ops, text, errexit, pipefail, joined, njoined, carry, depth, dead_depth, paren, paren_probe, case_depth, prev_op, unreachable, chain_status, uncertain, uncertain_at, subshell, subshell_at, closing, fndef, fndef_at, struct_text, set_probe, set_open_n, set_crossed_sub, set_sub, sub_res_at, set_placed, set_forked, set_masked, set_arm, set_depth, strengthen_base, strengthen_pipe_ok, set_lead_n, set_lead_ok, set_arm_here, set_rest, fn_form, depth_before, case_before, pipe_in, in_fndef_here, pending_fndef, was_pending_fndef, true_at, setw, nsetw, sw, setopt, seton, setbody, setname, weaken_ok, fndef_name, pending_fndef_name, in_fndef_body, fndef_name_here, fnweak_e, fnweak_pipe, fnexit, fnfails, call_fails, fnret, fncall, call_probe, fnweak_e_at, fnweak_pipe_at, fn_body_depth, fn_cancel_ok, open_probe, open_kind, open_rest_probe, first_open, od, entry_errexit, entry_pipefail, errexit_before, pipefail_before, closed_entry_e, closed_entry_p, closed_entry_seen, closed_subshell, closed_uncertain, chain_in, inverted, arm_masked, arm_at, arm_expected, case_scope, opens_case, opens_case_here, case_opens_at, close_probe, close_rest, close_first, open_head, esac_probe, esac_rest, esac_first, dead_probe, dead_lead, dead_scope, dead_scope_here, close_n, exit_seen, end_top, end_ret, end_exit, end_ret_n, end_exit_n, end_kill, end_nkill, end_kill_ret, end_kill_exit, end_ks, ek, chain_at, chain_depth, loop_at, call_inverted, esc_inverted, call_condition, esc_condition, esc_ret_exempt, esc_is_fail, esc_fail_exempt, ret_shell_here, exit_shell_here, ret_new_at, ret_new_scope, exit_is_ret, esc_is_return, esc_is_loop_escape, esc_ends_shell, esc_loop_at, esc_ends_loop, esc_return_local, closed_sub_seen, closed_sub_e, closed_sub_p, sub_id, open_stripped, head_inverted, inverted_at, closed_inverted, sub_serial, depth_in, cmd_rest, cmd_sub, cmd_fndef, cmd_fnname, cmd_fnat, fn_name_here, esc_probe, esc_is_exit, esc_sub, esc_paren, esc_sub_depth, esc_close, esc_tail, esc_chain_end, esc_chain_or, sub_lead_in, fn_lead, call_sub, call_weak_at, call_weak_sub, exit_here, exit_sub,
+        function flush_step(   i, j, nseg, seg, ops, text, errexit, pipefail, joined, njoined, carry, depth, dead_depth, paren, paren_probe, case_depth, prev_op, unreachable, chain_status, uncertain, uncertain_at, subshell, subshell_at, closing, fndef, fndef_at, struct_text, set_probe, set_open_n, set_crossed_sub, set_sub, sub_res_at, set_placed, set_forked, set_masked, set_arm, set_depth, strengthen_base, strengthen_pipe_ok, set_lead_n, set_lead_ok, set_arm_here, set_rest, fn_form, depth_before, case_before, pipe_in, in_fndef_here, pending_fndef, was_pending_fndef, true_at, setw, nsetw, sw, setopt, seton, setbody, setname, weaken_ok, fndef_name, pending_fndef_name, in_fndef_body, fndef_name_here, fnweak_e, fnweak_pipe, fnexit, fnfails, call_fails, call_complex_eval, fnret, fncall, call_probe, fnweak_e_at, fnweak_pipe_at, fn_body_depth, fn_cancel_ok, open_probe, open_kind, open_rest_probe, first_open, od, entry_errexit, entry_pipefail, errexit_before, pipefail_before, closed_entry_e, closed_entry_p, closed_entry_seen, closed_subshell, closed_uncertain, chain_in, inverted, arm_masked, arm_at, arm_expected, case_scope, opens_case, opens_case_here, case_opens_at, close_probe, close_rest, close_first, open_head, esac_probe, esac_rest, esac_first, dead_probe, dead_lead, dead_scope, dead_scope_here, close_n, exit_seen, end_top, end_ret, end_exit, end_ret_n, end_exit_n, end_kill, end_nkill, end_kill_ret, end_kill_exit, end_ks, ek, chain_at, chain_depth, loop_at, call_inverted, esc_inverted, call_condition, esc_condition, esc_ret_exempt, esc_is_fail, esc_fail_exempt, ret_shell_here, exit_shell_here, ret_new_at, ret_new_scope, exit_is_ret, esc_is_return, esc_is_loop_escape, esc_ends_shell, esc_loop_at, esc_ends_loop, esc_return_local, closed_sub_seen, closed_sub_e, closed_sub_p, sub_id, open_stripped, head_inverted, inverted_at, closed_inverted, sub_serial, depth_in, cmd_rest, cmd_sub, cmd_fndef, cmd_fnname, cmd_fnat, fn_name_here, esc_probe, esc_is_exit, esc_sub, esc_paren, esc_sub_depth, esc_close, esc_tail, esc_chain_end, esc_chain_or, sub_lead_in, fn_lead, call_sub, call_weak_at, call_weak_sub, exit_here, exit_sub,
                               pipeline_start, pipeline_kind, or_continues, defined_fn, cmd_opens, run_depth, rec_at, nclosed_scope, closed_scope, ci) {
             # **シェルのオプションはステップごとにリセットする。** ステップは 1 つずつ
             # 別のシェルで走るので、前のステップの `set +e` / `pipefail` は引き継がれない。
@@ -4529,6 +4537,7 @@ ci_workflow_extract() {
                         # 部分シェルの中を死に体にする（真値 GATES が not-wired。ピン有り）
                         call_inverted = CMD_PREFIX_INVERTED
                         call_condition = CMD_PREFIX_CONDITION
+                        call_complex_eval = CMD_PREFIX_COMPLEX_EVAL
                         # **`subshell == 0` は名前を取り出す門番から外し、使う側へ移してある**
                         # （issue #189）。弱めの反映は部分シェルの中では見送る（親のオプションは
                         # 変わらない）が、**無条件に `exit` する関数の呼び出しはその部分シェルを
@@ -5482,7 +5491,7 @@ ci_workflow_extract() {
                         # 入力が無いということ。**順序は正しさの根拠であって守られた不変条件
                         # ではない**ので、「ピンがあるから安全」と読まないこと
                         fncall = function_call_name(esc_probe)
-                        call_fails = (fncall in fnfails) && fnfails[fncall] && !esc_inverted && !esc_condition
+                        call_fails = !call_complex_eval && (fncall in fnfails) && fnfails[fncall] && !esc_inverted && !esc_condition
                         esc_is_fail = (!esc_is_exit && !esc_is_return && !esc_is_loop_escape \
                                        && ((chain_never_succeeds(seg[j]) && !CHAIN_PROBE_FLIP) || call_fails))
                         # **残る境界**（レビュー 13〜14 巡目。**(a)〜(c) は `main` でも誤るので
