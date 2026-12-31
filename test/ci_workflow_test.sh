@@ -574,6 +574,11 @@ for function_case in \
     'f() { return 0; }; f' \
     'f() { false; }; f || true' \
     'f() { false; }; if f; then :; fi' \
+    'f() { false; }; ! { ! f; }' \
+    'f() { return 1; }; f || false || echo recovered' \
+    'f() { return 1; }; f || false || false' \
+    'f() { exit 0; }; if f<(true); then :; fi' \
+    'f() { exit 0; }; if f>(true); then :; fi' \
     'f() { false; }; ! f' \
     'f() { false; }; f | cat' \
     'f() { false; }; f() { true; }; f' \
