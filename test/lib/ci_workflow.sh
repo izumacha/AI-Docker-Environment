@@ -5805,9 +5805,9 @@ ci_workflow_extract() {
                         # この段落自身が禁じている形になっていた。832 形で答えは 1 つも動かず、
                         # `||` の右辺を 2 度 `chain_never_succeeds()` に通す無駄も消える（実測）
                         esc_fail_exempt = esc_ret_exempt
-                        # OR の右辺も AND-OR リストの途中なら、その失敗で errexit は発火しない。
+                        # OR の右辺がさらに || で続くなら、その失敗は次の句に渡す。
                         # exit / return は errexit に関係なく制御を移すため既存の判定を使う。
-                        if (!esc_fail_exempt && ops[j] == "||" && (ops[j + 1] == "||" || ops[j + 1] == "&&") \
+                        if (!esc_fail_exempt && ops[j] == "||" && ops[j + 1] == "||" \
                             && escape_probe(seg[j + 1]) == "" && !(trim(seg[j + 1]) in defined_fn)) {
                             esc_fail_exempt = 1
                         }
