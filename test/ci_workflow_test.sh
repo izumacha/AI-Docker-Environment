@@ -576,6 +576,15 @@ for function_case in \
     'f() { false; }; if f; then :; fi' \
     'f() { false; }; ! { ! f; }' \
     'f() { return 1; }; f || false || echo recovered' \
+    'f() { return 1; }; ( f || f )' \
+    'f() { return 1; }; ( f || f && true )' \
+    'f() { return 1; }; f || f && true' \
+    'f() { return 1; }; if true; then f || f; fi' \
+    'f() { return 1; }; f || f' \
+    'f() { return 1; }; f || f || true' \
+    'f() { return 1; }; f || false && echo skipped' \
+    'f() { return 1; }; ( f || false && echo skipped )' \
+    'f() { return 1; }; f && echo skipped || true' \
     'f() { return 1; }; f || false || false' \
     'f() { exit 0; }; if f<(true); then :; fi' \
     'f() { exit 0; }; if f>(true); then :; fi' \

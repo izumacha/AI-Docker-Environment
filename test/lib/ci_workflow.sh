@@ -5498,6 +5498,11 @@ ci_workflow_extract() {
                         # ではない**ので、「ピンがあるから安全」と読まないこと
                         fncall = function_call_name(esc_probe)
                         call_fails = !call_negated_group && !call_complex_eval && (fncall in fnfails) && fnfails[fncall] && !esc_inverted && !esc_condition
+                        # 実行が確定した単純な呼び出しの結果を次の && / || の到達判定へ渡す。
+                        if (call_fails && !chain_in && !unreachable && !set_forked && dead_depth < 0 \
+                            && !in_fndef_here && !cmd_fndef && (ops[j] == "||" || ops[j] == "&&")) {
+                            chain_status = "f"
+                        }
                         esc_is_fail = (!esc_is_exit && !esc_is_return && !esc_is_loop_escape \
                                        && ((chain_never_succeeds(seg[j]) && !CHAIN_PROBE_FLIP) || call_fails))
                         # **残る境界**（レビュー 13〜14 巡目。**(a)〜(c) は `main` でも誤るので
@@ -5804,7 +5809,14 @@ ci_workflow_extract() {
                         # 書きながら 6 行の式をそのまま 2 つ並べており（空白を詰めると同一）、
                         # この段落自身が禁じている形になっていた。832 形で答えは 1 つも動かず、
                         # `||` の右辺を 2 度 `chain_never_succeeds()` に通す無駄も消える（実測）
-                        esc_fail_exempt = esc_ret_exempt
+                        # 親シェルで確実に失敗する呼び出しの || 右辺は次の断片で評価する。
+                        # 部分シェルの末尾で短絡した失敗は親へ伝わるので、そちらは既存の伝播判定を使う。
+                        esc_fail_exempt = esc_ret_exempt || (call_fails && ops[j] == "||" && esc_sub_depth == 0 \
+                                                             && chain_status == "f")
+                        # && の残りを短絡して部分シェルが閉じれば、呼び出しの非ゼロが親へ返る。
+                        if (call_fails && ops[j] == "&&" && esc_sub_depth > 0 && !esc_chain_or \
+                            && (ops[esc_chain_end] == "" || ops[esc_chain_end] == ";") \
+                            && paren_delta(seg[esc_chain_end]) < 0) { esc_fail_exempt = 0 }
                         # OR の右辺がさらに || で続くなら、その失敗は次の句に渡す。
                         # exit / return は errexit に関係なく制御を移すため既存の判定を使う。
                         if (!esc_fail_exempt && ops[j] == "||" && ops[j + 1] == "||" \
