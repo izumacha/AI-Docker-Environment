@@ -552,6 +552,63 @@ jobs:
           done
           bash ${SUITE_PATH}"
 
+# #260: Compare the reachability of the next command with Bash errexit.
+for function_case in \
+    'f() { false; }; f' \
+    'f() { false; }; f > /dev/null' \
+    'f() { false; }; if true; then f; fi' \
+    'f() { false; }; ( f )' \
+    'f() { return 1; }; f' \
+    "f() { false; }; eval 'f || true'" \
+    'f() { false; }; eval "f || true"' \
+    "f() { false; }; eval 'f | cat'" \
+    "f() { false; }; eval 'f &'" \
+    "f() { false; }; eval 'f && echo hi || echo fallback'" \
+    "f() { return 1; }; eval 'f || true'" \
+    "f() { false; }; eval 'f'" \
+    'f() { false; }; f>/dev/null' \
+    'f() { return 01; }; f' \
+    'f() { ! true; }; f' \
+    'f() { return 2; }; f' \
+    'f() { return 256; }; f' \
+    'f() { return 0; }; f' \
+    'f() { false; }; f || true' \
+    'f() { false; }; if f; then :; fi' \
+    'f() { false; }; ! { ! f; }' \
+    'f() { return 1; }; f || false || echo recovered' \
+    'f() { return 1; }; ( f || f )' \
+    'f() { return 1; }; ( f || f && true )' \
+    'f() { return 1; }; f || f && true' \
+    'f() { return 1; }; if true; then f || f; fi' \
+    'f() { return 1; }; f || f' \
+    'f() { return 1; }; f || f || true' \
+    'f() { return 1; }; f || false && echo skipped' \
+    'f() { return 1; }; ( f || false && echo skipped )' \
+    'f() { return 1; }; f && echo skipped || true' \
+    'f() { return 1; }; f || false || false' \
+    'f() { exit 0; }; if f<(true); then :; fi' \
+    'f() { exit 0; }; if f>(true); then :; fi' \
+    'f() { false; }; ! f' \
+    'f() { false; }; f | cat' \
+    'f() { false; }; f() { true; }; f' \
+    'f() { false; }; set +e; f; set -e'; do
+    if [[ $(bash -ec "${function_case}
+echo reached" | tail -n 1) == reached ]]; then
+        function_assert=assert_wired
+    else
+        function_assert=assert_not_wired
+    fi
+    "${function_assert}" "#260 ${function_case}" "name: ci
+jobs:
+  type-check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: subject
+        run: |
+          ${function_case}
+          bash ${SUITE_PATH}"
+done
+
 assert_not_wired "1 行関数が false を返すと後続のスイートは走らない" "name: ci
 jobs:
   type-check:
